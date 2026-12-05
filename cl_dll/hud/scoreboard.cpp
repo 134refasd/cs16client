@@ -128,6 +128,408 @@ static struct Column
 
 //#include "vgui_TeamFortressViewport.h"
 
+// ---- RANK (MMR) ikonkalari ----
+// Server o'yinchi ma'lumotiga "*rk" kalitini yozadi (MMR ochko). Shu yerda uni o'qib, ikonka chizamiz.
+// Ikonkalar fayl emas: 16x16 piksel kod ichida, FillRGBA bilan chiziladi (hech qanday sprite kerak emas).
+#define RANK_TIERS    18
+#define RANK_ICON_W   16
+#define RANK_NAME_GAP 4
+
+static const int g_RankMin[RANK_TIERS] =
+{
+	250, 300, 400, 500,
+	600, 700, 800, 900,
+	1000, 1100, 1200, 1300,
+	1400, 1500, 1600,
+	1700, 1800,
+	2100
+};
+
+static const unsigned char g_RankPal[][3] =
+{
+	{ 120, 70, 25 },
+	{ 205, 127, 50 },
+	{ 110, 115, 125 },
+	{ 215, 220, 228 },
+	{ 130, 95, 10 },
+	{ 255, 200, 40 },
+	{ 30, 70, 130 },
+	{ 120, 190, 255 },
+	{ 20, 90, 120 },
+	{ 90, 230, 255 },
+	{ 255, 255, 255 }
+};
+
+static const char *g_RankPix[RANK_TIERS][16] =
+{
+	{ // 1
+		"................",
+		"................",
+		"..a..........a..",
+		"..aaa.......aa..",
+		"..abba....aaba..",
+		"...aabaa.abba...",
+		".....abbabaa....",
+		"......aaba......",
+		"........a.......",
+		"................",
+		"................",
+		"................",
+		"................",
+		"................",
+		"................",
+		"................"
+	},
+	{ // 2
+		"................",
+		"................",
+		"..a..........a..",
+		"..aaa.......aa..",
+		"..abba....aaba..",
+		"..aaabaa.abbaa..",
+		"..aaaabbabaaaa..",
+		"..abbaaabaaaba..",
+		"...aabaaaabba...",
+		".....abbabaa....",
+		"......aaba......",
+		"........a.......",
+		"................",
+		"................",
+		"................",
+		"................"
+	},
+	{ // 3
+		"................",
+		"................",
+		"..a..........a..",
+		"..aaa.......aa..",
+		"..abba....aaba..",
+		"..aaabaa.abbaa..",
+		"..aaaabbabaaaa..",
+		"..abbaaabaaaba..",
+		"..aaabaaaabbaa..",
+		"..aaaabbabaaaa..",
+		"..abbaaabaaaba..",
+		"...aabaaaabba...",
+		".....abbabaa....",
+		"......aaba......",
+		"........a.......",
+		"................"
+	},
+	{ // 4
+		"................",
+		"................",
+		"..a..........a..",
+		"..aaa.......aa..",
+		"..abba....aaba..",
+		"..aaabaa.abbaa..",
+		"..aaaabbabaaaa..",
+		"..abbaaabaaaba..",
+		"..aaabaaaabbaa..",
+		"..aaaabbabaaaa..",
+		"..abbaaabaaaba..",
+		"..aaabaaaabbaa..",
+		"..aaaabbabaaaa..",
+		"..abbaaabaaaba..",
+		"...aabaaaabba...",
+		".....abbabaa...."
+	},
+	{ // 5
+		"................",
+		"................",
+		"..c..........c..",
+		"..ccc.......cc..",
+		"..cddc....ccdc..",
+		"...ccdcc.cddc...",
+		".....cddcdcc....",
+		"......ccdc......",
+		"........c.......",
+		"................",
+		"................",
+		"................",
+		"................",
+		"................",
+		"................",
+		"................"
+	},
+	{ // 6
+		"................",
+		"................",
+		"..c..........c..",
+		"..ccc.......cc..",
+		"..cddc....ccdc..",
+		"..cccdcc.cddcc..",
+		"..ccccddcdcccc..",
+		"..cddcccdcccdc..",
+		"...ccdccccddc...",
+		".....cddcdcc....",
+		"......ccdc......",
+		"........c.......",
+		"................",
+		"................",
+		"................",
+		"................"
+	},
+	{ // 7
+		"................",
+		"................",
+		"..c..........c..",
+		"..ccc.......cc..",
+		"..cddc....ccdc..",
+		"..cccdcc.cddcc..",
+		"..ccccddcdcccc..",
+		"..cddcccdcccdc..",
+		"..cccdccccddcc..",
+		"..ccccddcdcccc..",
+		"..cddcccdcccdc..",
+		"...ccdccccddc...",
+		".....cddcdcc....",
+		"......ccdc......",
+		"........c.......",
+		"................"
+	},
+	{ // 8
+		"................",
+		"................",
+		"..c..........c..",
+		"..ccc.......cc..",
+		"..cddc....ccdc..",
+		"..cccdcc.cddcc..",
+		"..ccccddcdcccc..",
+		"..cddcccdcccdc..",
+		"..cccdccccddcc..",
+		"..ccccddcdcccc..",
+		"..cddcccdcccdc..",
+		"..cccdccccddcc..",
+		"..ccccddcdcccc..",
+		"..cddcccdcccdc..",
+		"...ccdccccddc...",
+		".....cddcdcc...."
+	},
+	{ // 9
+		".......ccc......",
+		"....cccdddcc....",
+		"..ccddddddddcc..",
+		"..cddddddddddc..",
+		"..cdddddeddddc..",
+		"..cdddddeddddc..",
+		"...cdeeeeeeddc..",
+		"...cddeffedddc..",
+		"...cddefeedddc..",
+		"...cddeededddc..",
+		"....cdddddddc...",
+		".....cdddddc....",
+		".....cddddc.....",
+		"......cdddc.....",
+		".......cdc......",
+		"........c......."
+	},
+	{ // 10
+		".......ccc......",
+		"....cccdddcc....",
+		"..ccddddddddcc..",
+		"..cddddddddddc..",
+		"..cddedddddedc..",
+		"..cddedddddedc..",
+		"..eeeeeeeeeeee..",
+		"...effeddeffec..",
+		"...efeeddefeec..",
+		"...eededdeedec..",
+		"....cdddddddc...",
+		".....cdddddc....",
+		".....cddddc.....",
+		"......cdddc.....",
+		".......cdc......",
+		"........c......."
+	},
+	{ // 11
+		".......ccc......",
+		"....cccdddcc....",
+		"..ccdedddddecc..",
+		"..cddedddddedc..",
+		"..eeeeeeeeeeee..",
+		"..ceffeddeffec..",
+		"...efeeddefeec..",
+		"...eededeeedec..",
+		"...cddddeddddc..",
+		"...cdeeeeeeddc..",
+		"....cdeffeddc...",
+		".....cefeedc....",
+		".....ceedec.....",
+		"......cdddc.....",
+		".......cdc......",
+		"........c......."
+	},
+	{ // 12
+		".......ccc......",
+		"....cccdddcc....",
+		"..ccdedddddecc..",
+		"..cddedddddedc..",
+		"..eeeeeeeeeeee..",
+		"..ceffeddeffec..",
+		"...efeeddefeec..",
+		"...eeeeddeeeec..",
+		"...cdedddddedc..",
+		"..eeeeeeeeeeee..",
+		"...effeddeffe...",
+		"...efeeddefee...",
+		"...eeceddee.e...",
+		"......cdddc.....",
+		".......cdc......",
+		"........c......."
+	},
+	{ // 13
+		".......eee......",
+		"....eeefffee....",
+		"..eeffffffffee..",
+		"..efffffeffffe..",
+		"..effdeeeedffe..",
+		"..effddeeddffe..",
+		"...efdeededffe..",
+		"...efddddddffe..",
+		"...efddddddffe..",
+		"...effddddfffe..",
+		"....effdddffe...",
+		".....effdffe....",
+		".....effffe.....",
+		"......efffe.....",
+		".......efe......",
+		"........e......."
+	},
+	{ // 14
+		".......eee......",
+		"....eeefffee....",
+		"..eeffffffffee..",
+		"..efffffeffffe..",
+		"..effdeeeedffe..",
+		"..effddeeddffe..",
+		"...efdeeeedffe..",
+		"...efdeeeedffe..",
+		"...efddeeddffe..",
+		"...effeedefffe..",
+		"....effdddffe...",
+		".....effdffe....",
+		".....effffe.....",
+		"......efffe.....",
+		".......efe......",
+		"........e......."
+	},
+	{ // 15
+		".......eee......",
+		"....eeefffee....",
+		"..eeffffffffee..",
+		"..efffffeffffe..",
+		"..effdeeeedffe..",
+		"..effddeeddffe..",
+		"...efdeeeedffe..",
+		"...efdeeeedffe..",
+		"...efddeeddffe..",
+		"...effeeeefffe..",
+		"....efeeeeffe...",
+		".....efeeffe....",
+		".....eeefee.....",
+		"......efffe.....",
+		".......efe......",
+		"........e......."
+	},
+	{ // 16
+		".......ggg......",
+		"....ggghhhgg....",
+		"..gghhhhhhhhgg..",
+		"..ghhhhhdhhhhg..",
+		"..ghhdddeddhhg..",
+		"..ghhdddeddhhg..",
+		"...gheeeeeehhg..",
+		"...ghddeeedhhg..",
+		"...ghdeededhhg..",
+		"...ghhddddhhhg..",
+		"....ghhdddhhg...",
+		".....ghhdhhg....",
+		".....ghhhhg.....",
+		"......ghhhg.....",
+		".......ghg......",
+		"........g......."
+	},
+	{ // 17
+		".......ggg......",
+		"....ggghhhgg....",
+		"..gghhhhhhhhgg..",
+		"..ghhhhhfhhhhg..",
+		"..ghhfffeffhhg..",
+		"..ghhfffeffhhg..",
+		"...gheeeeeehhg..",
+		"...ghffeeefhhg..",
+		"...ghfeefefhhg..",
+		"...ghhffffhhhg..",
+		"....ghhfffhhg...",
+		".....ghhfhhg....",
+		".....ghhhhg.....",
+		"......ghhhg.....",
+		".......ghg......",
+		"........g......."
+	},
+	{ // 18
+		".......iii......",
+		"....iiijjjii....",
+		"..iijjjjjjjjii..",
+		"..ijjjjjfjjjji..",
+		"..ijjfffeffjji..",
+		"..ijjfeeeffjji..",
+		"...ijekkkeejji..",
+		"...ijfekkefjji..",
+		"...ijfekeefjji..",
+		"...ijjeefejjji..",
+		"....ijjfffjji...",
+		".....ijjfjji....",
+		".....ijjjji.....",
+		"......ijjji.....",
+		".......iji......",
+		"........i......."
+	}
+};
+
+static int RankTierFromPoints( int pts )
+{
+	int tier = 0;
+
+	for( int i = 0; i < RANK_TIERS; i++ )
+	{
+		if( pts >= g_RankMin[i] )
+			tier = i;
+	}
+
+	return tier;
+}
+
+static void DrawRankIcon( int x, int y, int pts )
+{
+	const char *const *rows = g_RankPix[RankTierFromPoints( pts )];
+
+	for( int row = 0; row < 16; row++ )
+	{
+		const char *p = rows[row];
+		int col = 0;
+
+		while( col < 16 )
+		{
+			if( p[col] == '.' )
+			{
+				col++;
+				continue;
+			}
+
+			int start = col;
+			char c = p[col];
+
+			while( col < 16 && p[col] == c )
+				col++;
+
+			const unsigned char *clr = g_RankPal[c - 'a'];
+			FillRGBA( x + start, y + row, col - start, 1, clr[0], clr[1], clr[2], 255 );
+		}
+	}
+}
+
 int CHudScoreboard :: Init( void )
 {
 	gHUD.AddHudElem( this );
@@ -535,7 +937,14 @@ int CHudScoreboard :: DrawPlayers( float list_slot, int nameoffset, const char *
 			FillRGBABlend( xstart, ypos, xend - xstart, ROW_GAP, 255, 255, 255, 15 );
 		}
 
-		DrawUtils::DrawHudString( g_Columns[COL_NAME].start + nameoffset, ypos, g_Columns[COL_NAME].start + 350, pl_info->name, r, g, b );
+		// rank ikonkasi (faqat serverdan *rk kelgan o'yinchilarga); ism hammada bir xil siljiydi
+		{
+			const char *rk = gEngfuncs.PlayerInfo_ValueForKey( best_player, "*rk" );
+			if( rk && rk[0] )
+				DrawRankIcon( g_Columns[COL_NAME].start + nameoffset, ypos - 1, atoi( rk ));
+		}
+
+		DrawUtils::DrawHudString( g_Columns[COL_NAME].start + nameoffset + RANK_ICON_W + RANK_NAME_GAP, ypos, g_Columns[COL_NAME].start + 350, pl_info->name, r, g, b );
 
 		if( cl_showplayerversion->value == 0.0f )
 		{
